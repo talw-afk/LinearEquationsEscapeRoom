@@ -1,0 +1,412 @@
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>חדר בריחה: מערכת משוואות - שיטת ההצבה</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;700&family=Share+Tech+Mono&display=swap');
+
+        body {
+            font-family: 'Rubik', sans-serif;
+            background-color: #0d1117;
+            color: #e6edf3;
+            overflow-x: hidden;
+        }
+
+        .mono-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Hacker aesthetic */
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(0, 255, 65, 0.04) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 10s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        .neon-border {
+            box-shadow: 0 0 10px #00ff41, inset 0 0 5px #00ff41;
+            border: 1px solid #00ff41;
+        }
+
+        .neon-text {
+            text-shadow: 0 0 5px #00ff41;
+            color: #00ff41;
+        }
+
+        .math-input {
+            background: rgba(0, 20, 0, 0.8);
+            border: 1px solid #00ff41;
+            color: #00ff41;
+            text-align: center;
+            font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+
+        .math-input:focus {
+            outline: none;
+            box-shadow: 0 0 15px #00ff41;
+        }
+
+        .hidden-section {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        .visible-section {
+            display: block;
+            opacity: 1;
+        }
+
+        .equation-box {
+            background: rgba(0, 0, 0, 0.6);
+            border-left: 4px solid #00ff41;
+        }
+
+        /* Success Animation */
+        @keyframes unlock {
+            0% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.5); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .animate-unlock {
+            animation: unlock 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center relative">
+
+    <div class="scanline"></div>
+
+    <!-- START SCREEN -->
+    <div id="start-screen" class="visible-section w-full max-w-2xl p-6 text-center z-20">
+        <div class="mb-6">
+            <i class="fas fa-user-secret text-6xl text-green-500 mb-4 animate-pulse"></i>
+            <h1 class="text-4xl font-bold mb-2 neon-text">מבצע קוד הצללים</h1>
+            <p class="text-xl text-gray-300">דרגת קושי: כיתה ח' | משימה: שיטת ההצבה</p>
+        </div>
+        
+        <div class="bg-gray-800 bg-opacity-80 p-6 rounded-lg border border-green-900 shadow-lg mb-8 text-right">
+            <h3 class="text-green-400 font-bold text-xl mb-2"><i class="fas fa-terminal"></i> יומן משימה נכנס...</h3>
+            <p class="mb-4">סוכן יקר,</p>
+            <p class="mb-4">וירוס בשם <span class="text-red-500 font-bold">"המשתנה הנעלם"</span> השתלט על שרתי העירייה. כל הנתונים הוצפנו באמצעות מערכות משוואות ליניאריות.</p>
+            <p class="mb-4">הדרך היחידה לפרוץ את חומות האש היא להשתמש בטכניקת <strong>"ההצבה"</strong>: קח את המפתח (המשתנה המבודד) והכנס אותו לתוך המנעול (המשוואה השנייה).</p>
+            <p>האם אתה מוכן לאתגר?</p>
+        </div>
+
+        <button onclick="startGame()" class="bg-green-600 hover:bg-green-500 text-black font-bold py-3 px-8 rounded-full text-xl shadow-[0_0_15px_rgba(0,255,65,0.5)] transition duration-300 transform hover:scale-105">
+            התחל משימה <i class="fas fa-power-off mr-2"></i>
+        </button>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="hidden-section w-full max-w-3xl p-4 z-20">
+        <!-- Status Bar -->
+        <div class="flex justify-between items-center bg-gray-900 p-4 rounded-t-lg border-b border-green-800">
+            <div class="text-green-400 font-mono">
+                <i class="fas fa-shield-alt"></i> חומת אש: <span id="level-indicator">1/5</span>
+            </div>
+            <div class="text-red-400 font-mono" id="timer">
+                00:00
+            </div>
+        </div>
+
+        <!-- Main Computer Interface -->
+        <div class="bg-gray-800 bg-opacity-90 p-6 rounded-b-lg shadow-2xl border border-gray-700 relative overflow-hidden">
+            
+            <!-- Story/Context for Level -->
+            <div id="level-story" class="text-blue-300 mb-6 text-sm border-r-2 border-blue-500 pr-3 italic text-right">
+                טוען סיפור...
+            </div>
+
+            <!-- The Equations -->
+            <div class="flex flex-col md:flex-row gap-8 items-center justify-center mb-8">
+                <div class="w-full md:w-1/2">
+                    <h3 class="text-gray-400 text-sm mb-2 text-right">מערכת המשוואות (ההצפנה):</h3>
+                    <div class="equation-box p-6 rounded relative bg-gray-900 shadow-inner text-right">
+                        <div class="absolute top-2 left-2 text-xs text-green-700">SYS_EQ_V.8.0</div>
+                        <div class="text-2xl font-mono text-white tracking-widest mb-3" id="eq1">
+                            y = 4
+                        </div>
+                        <div class="text-2xl font-mono text-white tracking-widest" id="eq2">
+                            2x + y = 14
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualization / Hint Area -->
+                <div class="w-full md:w-1/2 text-center">
+                   <button onclick="toggleHint()" class="text-yellow-400 hover:text-yellow-300 underline text-sm mb-2">
+                       <i class="fas fa-lightbulb"></i> צריכים רמז?
+                   </button>
+                   <div id="hint-box" class="hidden bg-yellow-900 bg-opacity-30 p-3 rounded border border-yellow-700 text-yellow-200 text-sm text-right">
+                       <!-- Dynamic hint -->
+                   </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <div class="bg-gray-900 p-6 rounded-lg border border-gray-700">
+                <h3 class="text-center text-green-500 mb-4 font-mono">>>> הזן את קוד הפריצה (פתרון המערכת)</h3>
+                <div class="flex justify-center gap-6 mb-6" dir="ltr">
+                    <div class="flex flex-col items-center">
+                        <label for="input-x" class="text-xl font-bold mb-1">x =</label>
+                        <input type="number" id="input-x" class="math-input w-20 h-12 rounded" placeholder="?">
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <label for="input-y" class="text-xl font-bold mb-1">y =</label>
+                        <input type="number" id="input-y" class="math-input w-20 h-12 rounded" placeholder="?">
+                    </div>
+                </div>
+                
+                <div class="flex justify-center">
+                    <button onclick="checkAnswer()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-10 rounded shadow-lg transition transform hover:scale-105">
+                        בצע פריצה <i class="fas fa-unlock"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feedback Message -->
+            <div id="feedback-msg" class="text-center mt-4 font-bold h-6"></div>
+
+        </div>
+    </div>
+
+    <!-- VICTORY SCREEN -->
+    <div id="victory-screen" class="hidden-section w-full max-w-2xl p-6 text-center z-20">
+        <div class="bg-gray-900 border-2 border-green-500 p-8 rounded-xl shadow-[0_0_50px_rgba(0,255,65,0.3)]">
+            <i class="fas fa-check-circle text-7xl text-green-500 mb-6 animate-bounce"></i>
+            <h1 class="text-5xl font-bold mb-4 neon-text">המשימה הושלמה!</h1>
+            <p class="text-xl text-gray-300 mb-6">כל מערכות ההגנה נוטרלו. העיר בטוחה בזכות כישורי האלגברה שלך.</p>
+            
+            <div class="bg-gray-800 p-4 rounded mb-6">
+                <p class="text-lg">זמן ביצוע: <span id="final-time" class="text-yellow-400 font-mono"></span></p>
+                <p class="text-lg text-green-400 mt-2">דירוג האקר: <span class="font-bold">אגדי</span></p>
+            </div>
+
+            <button onclick="restartGame()" class="bg-transparent border-2 border-green-500 text-green-500 hover:bg-green-500 hover:text-black font-bold py-2 px-6 rounded transition duration-300">
+                שחק שוב
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        let currentLevelIndex = 0;
+        let startTime;
+        let timerInterval;
+
+        // Level Data
+        const levels = [
+            {
+                id: 1,
+                story: "שלב 1: שער הכניסה. המערכת חושפת את ערך ה-y ישירות. זוהי בדיקת עירנות.",
+                eq1: "y = 5",
+                eq2: "2x + y = 15",
+                latex_hint: "אם y שווה 5, הציבו 5 במקום y במשוואה השנייה: 2x + 5 = 15",
+                solX: 5,
+                solY: 5
+            },
+            {
+                id: 2,
+                story: "שלב 2: השרת המרכזי. y מבוטא באמצעות x. בצעו החלפה מדויקת.",
+                eq1: "y = 3x",
+                eq2: "x + y = 20",
+                latex_hint: "במקום y במשוואה השנייה, כתבו 3x. נקבל: x + 3x = 20",
+                solX: 5,
+                solY: 15
+            },
+            {
+                id: 3,
+                story: "שלב 3: הצפנה דינמית. הביטוי מורכב יותר. היזהרו לא לאבד את האיבר החופשי.",
+                eq1: "y = x + 2",
+                eq2: "2x + y = 14",
+                latex_hint: "הציבו (x+2) במקום y במשוואה השנייה: 2x + x + 2 = 14",
+                solX: 4,
+                solY: 6
+            },
+            {
+                id: 4,
+                story: "שלב 4: מנגנון הגנה כפול. הפעם x הוא המבודד.",
+                eq1: "x = 2y - 1",
+                eq2: "3x - 4y = 3",
+                latex_hint: "הציבו (2y-1) במקום x במשוואה השנייה: 3(2y-1) - 4y = 3. זכרו לפתוח סוגריים!",
+                solX: 5,
+                solY: 3
+            },
+            {
+                id: 5,
+                story: "שלב 5: חומת האש האחרונה - הבוס. נדרש ריכוז מקסימלי.",
+                eq1: "y = 2x + 1",
+                eq2: "5x - 2y = 0",
+                latex_hint: "הציבו (2x+1) במקום y. שימו לב למינוס לפני הסוגריים! 5x - 2(2x+1) = 0",
+                solX: 2,
+                solY: 5
+            }
+        ];
+
+        // Functions
+        function startGame() {
+            document.getElementById('start-screen').classList.remove('visible-section');
+            document.getElementById('start-screen').classList.add('hidden-section');
+            
+            setTimeout(() => {
+                document.getElementById('start-screen').style.display = 'none';
+                document.getElementById('game-screen').style.display = 'block';
+                
+                // Small delay to allow display change before opacity transition
+                requestAnimationFrame(() => {
+                    document.getElementById('game-screen').classList.remove('hidden-section');
+                    document.getElementById('game-screen').classList.add('visible-section');
+                });
+                
+                startTimer();
+                loadLevel(0);
+            }, 500);
+        }
+
+        function loadLevel(index) {
+            currentLevelIndex = index;
+            const level = levels[index];
+            
+            // UI Updates
+            document.getElementById('level-indicator').innerText = `${index + 1}/${levels.length}`;
+            document.getElementById('level-story').innerText = level.story;
+            document.getElementById('eq1').innerText = level.eq1;
+            document.getElementById('eq2').innerText = level.eq2;
+            document.getElementById('hint-box').innerText = level.latex_hint;
+            document.getElementById('hint-box').classList.add('hidden');
+            
+            // Clear inputs
+            document.getElementById('input-x').value = '';
+            document.getElementById('input-y').value = '';
+            document.getElementById('feedback-msg').innerText = '';
+            
+            // Focus on first input
+            document.getElementById('input-x').focus();
+        }
+
+        function checkAnswer() {
+            const level = levels[currentLevelIndex];
+            const userX = parseFloat(document.getElementById('input-x').value);
+            const userY = parseFloat(document.getElementById('input-y').value);
+            const feedback = document.getElementById('feedback-msg');
+
+            if (isNaN(userX) || isNaN(userY)) {
+                feedback.innerText = "שגיאה: נא להזין מספרים בשני השדות";
+                feedback.className = "text-center mt-4 font-bold h-6 text-yellow-500";
+                return;
+            }
+
+            if (userX === level.solX && userY === level.solY) {
+                // Correct Answer
+                feedback.innerText = ">> הגישה אושרה. הקוד נכון.";
+                feedback.className = "text-center mt-4 font-bold h-6 text-green-400 neon-text";
+                
+                // Animation
+                document.querySelector('.equation-box').classList.add('animate-unlock');
+                
+                setTimeout(() => {
+                    document.querySelector('.equation-box').classList.remove('animate-unlock');
+                    nextLevel();
+                }, 1500);
+            } else {
+                // Wrong Answer
+                feedback.innerText = ">> שגיאה: הקוד נדחה. נסו שוב.";
+                feedback.className = "text-center mt-4 font-bold h-6 text-red-500";
+                
+                // Shake animation logic could go here
+                const inputs = document.querySelectorAll('.math-input');
+                inputs.forEach(input => {
+                    input.classList.add('border-red-500');
+                    setTimeout(() => input.classList.remove('border-red-500'), 500);
+                });
+            }
+        }
+
+        function nextLevel() {
+            if (currentLevelIndex < levels.length - 1) {
+                loadLevel(currentLevelIndex + 1);
+            } else {
+                finishGame();
+            }
+        }
+
+        function toggleHint() {
+            const hintBox = document.getElementById('hint-box');
+            hintBox.classList.toggle('hidden');
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const delta = Date.now() - startTime;
+                const date = new Date(delta);
+                const minutes = ('0' + date.getMinutes()).slice(-2);
+                const seconds = ('0' + date.getSeconds()).slice(-2);
+                document.getElementById('timer').innerText = `${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        function finishGame() {
+            clearInterval(timerInterval);
+            const finalTime = document.getElementById('timer').innerText;
+            
+            document.getElementById('game-screen').classList.remove('visible-section');
+            document.getElementById('game-screen').classList.add('hidden-section');
+            
+            setTimeout(() => {
+                document.getElementById('game-screen').style.display = 'none';
+                document.getElementById('victory-screen').style.display = 'block';
+                
+                requestAnimationFrame(() => {
+                    document.getElementById('victory-screen').classList.remove('hidden-section');
+                    document.getElementById('victory-screen').classList.add('visible-section');
+                });
+                
+                document.getElementById('final-time').innerText = finalTime;
+            }, 500);
+        }
+
+        function restartGame() {
+            document.getElementById('victory-screen').classList.remove('visible-section');
+            document.getElementById('victory-screen').classList.add('hidden-section');
+            
+            setTimeout(() => {
+                document.getElementById('victory-screen').style.display = 'none';
+                document.getElementById('start-screen').style.display = 'block';
+                
+                requestAnimationFrame(() => {
+                    document.getElementById('start-screen').classList.remove('hidden-section');
+                    document.getElementById('start-screen').classList.add('visible-section');
+                });
+            }, 500);
+        }
+
+        // Add Enter key support
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                const gameVisible = document.getElementById('game-screen').style.display !== 'none';
+                if (gameVisible) {
+                    checkAnswer();
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
